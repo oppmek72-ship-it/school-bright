@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School Bright - Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+body { background: #f0f2f5; }
+header {
+  background: linear-gradient(135deg, #0062ff, #00c6ff);
+  color: white; padding: 15px 25px;
+  display: flex; justify-content: space-between; align-items: center;
+  position: sticky; top: 0; z-index: 100;
+}
+header h1 { font-size: 18px; }
+nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+nav button {
+  background: rgba(255,255,255,0.2); color: white;
+  border: none; padding: 7px 14px; border-radius: 20px;
+  cursor: pointer; font-size: 13px;
+}
+nav button.active, nav button:hover { background: white; color: #0062ff; }
+.logout { background: rgba(255,0,0,0.3) !important; }
+.logout:hover { background: #dc3545 !important; color: white !important; }
+.container { max-width: 1100px; margin: 25px auto; padding: 0 15px; }
+.section { display: none; }
+.section.active { display: block; }
+.card { background: white; border-radius: 15px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+.card h2 { color: #0062ff; margin-bottom: 15px; font-size: 16px; }
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+.stat-box { background: white; border-radius: 15px; padding: 20px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+.stat-box .num { font-size: 32px; font-weight: bold; color: #0062ff; }
+.stat-box .label { font-size: 12px; color: #999; margin-top: 5px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+input, select { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+.btn { padding: 10px 22px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: bold; }
+.btn-primary { background: #0062ff; color: white; }
+.btn-danger { background: #dc3545; color: white; }
+.btn-success { background: #28a745; color: white; }
+.btn-warning { background: #ffc107; color: white; }
+table { width: 100%; border-collapse: collapse; }
+th { background: #f8f9fa; padding: 11px; text-align: left; font-size: 13px; color: #666; }
+td { padding: 11px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+tr:hover { background: #f8f9ff; }
+.badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+.badge-success { background: #d4edda; color: #28a745; }
+.badge-danger { background: #f8d7da; color: #dc3545; }
+.badge-warning { background: #fff3cd; color: #856404; }
+.alert { padding: 10px 18px; border-radius: 8px; margin-bottom: 12px; display: none; font-size: 13px; }
+.alert-success { background: #d4edda; color: #155724; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.pdf-btns { display: flex; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .stat-grid { grid-template-columns: 1fr 1fr; }
+  .form-row { grid-template-columns: 1fr; }
+  .charts { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏫 School Bright</h1>
+  <nav>
+    <button class="active" onclick="showSection('dashboard', this)">📊 Dashboard</button>
+    <button onclick="showSection('students', this)">👨‍🎓 ນັກຮຽນ</button>
+    <button onclick="showSection('teachers', this)">👨‍🏫 ຄູ</button>
+    <button onclick="showSection('attendance', this)">✅ ເຊັກຊື່</button>
+    <button onclick="showSection('grades', this)">📝 ຄະແນນ</button>
+    <button onclick="showSection('school', this)">🏫 ໂຮງຮຽນ</button>
+    <button class="logout" onclick="window.location.href='/logout'">🚪 ອອກ</button>
+  </nav>
+</header>
+
+<div class="container">
+
+  <!-- Dashboard -->
+  <div id="dashboard" class="section active">
+    <div class="stat-grid">
+      <div class="stat-box"><div class="num" id="d-students">0</div><div class="label">👨‍🎓 ນັກຮຽນທັງໝົດ</div></div>
+      <div class="stat-box"><div class="num" id="d-teachers">0</div><div class="label">👨‍🏫 ຄູທັງໝົດ</div></div>
+      <div class="stat-box"><div class="num" id="d-came" style="color:#28a745;">0</div><div class="label">✅ ມາຮຽນວັນນີ້</div></div>
+      <div class="stat-box"><div class="num" id="d-absent" style="color:#dc3545;">0</div><div class="label">❌ ຂາດວັນນີ້</div></div>
+    </div>
+    <div class="charts">
+      <div class="card"><h2>📊 ການເຂົ້າຮຽນວັນນີ້</h2><canvas id="attChart"></canvas></div>
+      <div class="card"><h2>👥 ສັດສ່ວນນັກຮຽນ</h2><canvas id="genderChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>🖨️ ດາວໂຫຼດລາຍງານ PDF</h2>
+      <div class="pdf-btns">
+        <a href="/api/pdf/students" target="_blank"><button class="btn btn-primary">📋 ລາຍຊື່ນັກຮຽນ</button></a>
+        <a href="/api/pdf/attendance" target="_blank"><button class="btn btn-success">✅ ລາຍງານເຊັກຊື່</button></a>
+        <a href="/api/pdf/grades" target="_blank"><button class="btn btn-danger">📝 ລາຍງານຄະແນນ</button></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ນັກຮຽນ -->
+  <div id="students" class="section">
+    <div class="card">
+      <h2>➕ ເພີ່ມນັກຮຽນໃໝ່</h2>
+      <div id="alert-s" class="alert alert-success"></div>
+      <div class="form-row">
+        <input id="s-name" placeholder="ຊື່-ນາມສະກຸນ">
+        <select id="s-gender"><option value="ຊາຍ">ຊາຍ</option><option value="ຍິງ">ຍິງ</option></select>
+      </div>
+      <div class="form-row">
+        <input id="s-class" placeholder="ຫ້ອງຮຽນ (ເຊັ່ນ ມ.1)">
+        <input id="s-phone" placeholder="ເບີໂທນັກຮຽນ">
+      </div>
+      <input id="s-parent" placeholder="ເບີໂທຜູ້ປົກຄອງ" style="margin-bottom:12px;">
+      <button class="btn btn-primary" onclick="addStudent()">ເພີ່ມນັກຮຽນ</button>
+    </div>
+    <div class="card">
+      <h2>📋 ລາຍຊື່ນັກຮຽນທັງໝົດ</h2>
+      <table><thead><tr><th>ID</th><th>ຊື່</th><th>ເພດ</th><th>ຫ້ອງ</th><th>ເບີໂທ</th><th>ເບີຜູ້ປົກຄອງ</th><th>ຈັດການ</th></tr></thead>
+      <tbody id="student-list"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ຄູ -->
+  <div id="teachers" class="section">
+    <div class="card">
+      <h2>➕ ເພີ່ມຄູໃໝ່</h2>
+      <div id="alert-t" class="alert alert-success"></div>
+      <div class="form-row">
+        <input id="t-name" placeholder="ຊື່-ນາມສະກຸນ">
+        <select id="t-gender"><option value="ຊາຍ">ຊາຍ</option><option value="ຍິງ">ຍິງ</option></select>
+      </div>
+      <div class="form-row">
+        <input id="t-subject" placeholder="ວິຊາທີ່ສອນ">
+        <input id="t-phone" placeholder="ເບີໂທ">
+      </div>
+      <button class="btn btn-primary" onclick="addTeacher()">ເພີ່ມຄູ</button>
+    </div>
+    <div class="card">
+      <h2>📋 ລາຍຊື່ຄູທັງໝົດ</h2>
+      <table><thead><tr><th>ID</th><th>ຊື່</th><th>ເພດ</th><th>ວິຊາ</th><th>ເບີໂທ</th><th>ຈັດການ</th></tr></thead>
+      <tbody id="teacher-list"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ເຊັກຊື່ -->
+  <div id="attendance" class="section">
+    <div class="card">
+      <h2>✅ ບັນທຶກການເຂົ້າຮຽນວັນນີ້</h2>
+      <div id="alert-a" class="alert alert-success"></div>
+      <div id="att-list"></div>
+    </div>
+  </div>
+
+  <!-- ຄະແນນ -->
+  <div id="grades" class="section">
+    <div class="card">
+      <h2>📝 ບັນທຶກຄະແນນ</h2>
+      <div id="alert-g" class="alert alert-success"></div>
+      <div class="form-row">
+        <select id="g-student"></select>
+        <input id="g-subject" placeholder="ວິຊາ">
+      </div>
+      <input id="g-score" type="number" placeholder="ຄະແນນ (0-100)" style="margin-bottom:12px;">
+      <button class="btn btn-primary" onclick="addGrade()">ບັນທຶກຄະແນນ</button>
+    </div>
+  </div>
+
+  <!-- ຂໍ້ມູນໂຮງຮຽນ -->
+  <div id="school" class="section">
+    <div class="card">
+      <h2>🏫 ຂໍ້ມູນໂຮງຮຽນ</h2>
+      <div id="alert-sc" class="alert alert-success"></div>
+      <div class="form-row">
+        <input id="sc-name" placeholder="ຊື່ໂຮງຮຽນ">
+        <input id="sc-principal" placeholder="ຊື່ອາຈານໃຫຍ່">
+      </div>
+      <div class="form-row">
+        <input id="sc-phone" placeholder="ເບີໂທໂຮງຮຽນ">
+        <input id="sc-address" placeholder="ທີ່ຢູ່">
+      </div>
+      <button class="btn btn-primary" onclick="saveSchool()">ບັນທຶກຂໍ້ມູນ</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let attChart, genderChart;
+
+function showSection(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'dashboard') loadDashboard();
+  if (id === 'attendance') loadAttendance();
+  if (id === 'grades') loadGradeStudents();
+  if (id === 'teachers') loadTeachers();
+}
+
+async function loadDashboard() {
+  const res = await fetch('/api/dashboard');
+  const d = await res.json();
+  document.getElementById('d-students').textContent = d.total_students;
+  document.getElementById('d-teachers').textContent = d.total_teachers;
+  document.getElementById('d-came').textContent = d.came_today;
+  document.getElementById('d-absent').textContent = d.absent_today;
+  if (attChart) attChart.destroy();
+  attChart = new Chart(document.getElementById('attChart'), {
+    type: 'doughnut',
+    data: { labels: ['ມາຮຽນ', 'ຂາດ'], datasets: [{ data: [d.came_today, d.absent_today], backgroundColor: ['#28a745', '#dc3545'] }] },
+    options: { plugins: { legend: { position: 'bottom' } } }
+  });
+  const sRes = await fetch('/api/students');
+  const students = await sRes.json();
+  const male = students.filter(s => s.gender === 'ຊາຍ').length;
+  const female = students.filter(s => s.gender === 'ຍິງ').length;
+  if (genderChart) genderChart.destroy();
+  genderChart = new Chart(document.getElementById('genderChart'), {
+    type: 'pie',
+    data: { labels: ['ຊາຍ', 'ຍິງ'], datasets: [{ data: [male, female], backgroundColor: ['#0062ff', '#ff6b9d'] }] },
+    options: { plugins: { legend: { position: 'bottom' } } }
+  });
+}
+
+async function loadStudents() {
+  const res = await fetch('/api/students');
+  const data = await res.json();
+  document.getElementById('student-list').innerHTML = data.map(s => `
+    <tr><td>${s.id}</td><td>${s.name}</td><td>${s.gender}</td>
+    <td>${s.class_name}</td><td>${s.phone}</td><td>${s.parent_phone}</td>
+    <td><button class="btn btn-danger" onclick="deleteStudent(${s.id})">ລຶບ</button></td></tr>`).join('');
+}
+
+async function addStudent() {
+  const data = {
+    name: document.getElementById('s-name').value,
+    gender: document.getElementById('s-gender').value,
+    class_name: document.getElementById('s-class').value,
+    phone: document.getElementById('s-phone').value,
+    parent_phone: document.getElementById('s-parent').value
+  };
+  await fetch('/api/students', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+  showAlert('alert-s', 'ເພີ່ມນັກຮຽນສຳເລັດ!');
+  loadStudents();
+}
+
+async function deleteStudent(id) {
+  if (!confirm('ຢືນຢັນການລຶບ?')) return;
+  await fetch(`/api/students/${id}`, { method: 'DELETE' });
+  loadStudents();
+}
+
+async function loadTeachers() {
+  const res = await fetch('/api/teachers');
+  const data = await res.json();
+  document.getElementById('teacher-list').innerHTML = data.map(t => `
+    <tr><td>${t.id}</td><td>${t.name}</td><td>${t.gender}</td>
+    <td>${t.subject}</td><td>${t.phone}</td>
+    <td><button class="btn btn-danger" onclick="deleteTeacher(${t.id})">ລຶບ</button></td></tr>`).join('');
+}
+
+async function addTeacher() {
+  const data = {
+    name: document.getElementById('t-name').value,
+    gender: document.getElementById('t-gender').value,
+    subject: document.getElementById('t-subject').value,
+    phone: document.getElementById('t-phone').value
+  };
+  await fetch('/api/teachers', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+  showAlert('alert-t', 'ເພີ່ມຄູສຳເລັດ!');
+  loadTeachers();
+}
+
+async function deleteTeacher(id) {
+  if (!confirm('ຢືນຢັນການລຶບ?')) return;
+  await fetch(`/api/teachers/${id}`, { method: 'DELETE' });
+  loadTeachers();
+}
+
+async function loadAttendance() {
+  const res = await fetch('/api/students');
+  const students = await res.json();
+  document.getElementById('att-list').innerHTML = students.map(s => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid #f0f0f0;">
+      <span><b>${s.name}</b> (${s.class_name})</span>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-success" onclick="markAtt(${s.id},'ມາ')">✅ ມາ</button>
+        <button class="btn btn-danger" onclick="markAtt(${s.id},'ຂາດ')">❌ ຂາດ</button>
+        <button class="btn btn-warning" onclick="markAtt(${s.id},'ລາ')">📋 ລາ</button>
+      </div>
+    </div>`).join('');
+}
+
+async function markAtt(id, status) {
+  await fetch('/api/attendance', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({student_id: id, status}) });
+  showAlert('alert-a', `ບັນທຶກ: ${status} ສຳເລັດ!`);
+}
+
+async function loadGradeStudents() {
+  const res = await fetch('/api/students');
+  const students = await res.json();
+  document.getElementById('g-student').innerHTML = students.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+}
+
+async function addGrade() {
+  const data = {
+    student_id: document.getElementById('g-student').value,
+    subject: document.getElementById('g-subject').value,
+    score: parseFloat(document.getElementById('g-score').value)
+  };
+  await fetch('/api/grades', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+  showAlert('alert-g', 'ບັນທຶກຄະແນນສຳເລັດ!');
+}
+
+async function saveSchool() {
+  const data = {
+    school_name: document.getElementById('sc-name').value,
+    principal: document.getElementById('sc-principal').value,
+    phone: document.getElementById('sc-phone').value,
+    address: document.getElementById('sc-address').value
+  };
+  await fetch('/api/school', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+  showAlert('alert-sc', 'ບັນທຶກຂໍ້ມູນໂຮງຮຽນສຳເລັດ!');
+}
+
+async function loadSchool() {
+  const res = await fetch('/api/school');
+  const data = await res.json();
+  if (data.school_name) {
+    document.getElementById('sc-name').value = data.school_name || '';
+    document.getElementById('sc-principal').value = data.principal || '';
+    document.getElementById('sc-phone').value = data.phone || '';
+    document.getElementById('sc-address').value = data.address || '';
+  }
+}
+
+function showAlert(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = '✅ ' + msg;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 3000);
+}
+
+loadStudents();
+loadSchool();
+loadDashboard();
+</script>
+</body>
+</html>
